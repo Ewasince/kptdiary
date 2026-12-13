@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useId, useState, type KeyboardEvent } from 'react';
 import {
   NULL_START,
   clampIntensity,
@@ -15,7 +15,9 @@ export interface IntensityControlProps {
   value: number | null;
   min: 0 | 1;
   unit: '' | '%';
-  onChange(value: number): void;
+  onChange(value: number | null): void;
+  disabled?: boolean;
+  error?: string;
   layout?: 'stack' | 'row';
 }
 
@@ -31,7 +33,10 @@ export function IntensityControl({
   unit,
   onChange,
   layout,
+  disabled = false,
+  error,
 }: IntensityControlProps) {
+  const errorId = useId();
   const isDesktop = useIsDesktop();
   const mode = layout ?? (isDesktop ? 'row' : 'stack');
   // While the number field is being edited it holds the raw text, so clamping
@@ -43,7 +48,7 @@ export function IntensityControl({
   const [draft, setDraft] = useState<{ text: string; base: number | null } | null>(null);
   const text = draft !== null && draft.base === value ? draft.text : null;
 
-  function change(next: number) {
+  function change(next: number | null) {
     setDraft(null);
     onChange(next);
   }
@@ -79,6 +84,10 @@ export function IntensityControl({
     <span className="intensity-value">
       <input
         type="number"
+        disabled={disabled}
+        aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
+        placeholder="—"
         inputMode="numeric"
         min={min}
         max={MAX}
@@ -89,7 +98,7 @@ export function IntensityControl({
         onBlur={commit}
         onKeyDown={onKeyDown}
       />
-      {unit && <span className="intensity-unit">{unit}</span>}
+      {unit && value !== null && <span className="intensity-unit">{unit}</span>}
     </span>
   );
 
@@ -97,6 +106,15 @@ export function IntensityControl({
     <div className="intensity-controls">
       <input
         type="range"
+        className={value === null ? 'intensity-unset' : undefined}
+        disabled={disabled}
+        aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
+        aria-valuetext={value === null ? 'Не указано' : `${value}${unit}`}
+        onClick={(e) => {
+          // Clicking exactly the initial thumb position fires no change event.
+          if (value === null) change(Number(e.currentTarget.value));
+        }}
         min={min}
         max={MAX}
         step={1}
@@ -108,6 +126,7 @@ export function IntensityControl({
         {STEPS.map((step) => (
           <button
             key={step}
+            disabled={disabled}
             type="button"
             className={step < 0 ? 'step-minus' : 'step-plus'}
             onClick={() => change(stepIntensity(value, step, min, MAX))}
@@ -121,8 +140,17 @@ export function IntensityControl({
 
   // DOM order follows the visual order of each layout, so Tab moves as the eye does.
   return (
-    <div className={`intensity intensity--${mode}`}>
-      <span className="intensity-label">{label}</span>
+    <div className={`intensity intensity--${mode}`} aria-disabled={disabled}>
+      <button
+        type="button"
+        className="intensity-label"
+        aria-label={value === null ? label : `Сбросить значение: ${label}`}
+        disabled={disabled || value === null}
+        onClick={() => change(null)}
+      >
+        {label}
+        {error && <span className="required-mark" aria-hidden="true"> *</span>}
+      </button>
       {mode === 'row' ? (
         <>
           {controls}
@@ -134,6 +162,7 @@ export function IntensityControl({
           {controls}
         </>
       )}
+      {error && <p className="field-error" id={errorId}>{error}</p>}
     </div>
   );
 }

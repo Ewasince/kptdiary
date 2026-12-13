@@ -2,7 +2,7 @@ import { describe, test, expect } from 'vitest';
 import {
   createEntry,
   createThought,
-  isComplete,
+  missingFields,
   isEmptyEntry,
   removeEntry,
   replaceEntry,
@@ -69,49 +69,31 @@ describe('createThought', () => {
   });
 });
 
-describe('isComplete', () => {
-  test('isComplete true for fully filled entry', () => {
-    expect(isComplete(completeEntry())).toBe(true);
+describe('missingFields', () => {
+  test('a situation and rated emotions suffice, including with an empty thought card', () => {
+    const minimal = { ...completeEntry(), thoughts: [], outcomeEmotions: [] };
+    expect(missingFields(minimal)).toEqual([]);
+    expect(missingFields({ ...minimal, thoughts: [createThought()] })).toEqual([]);
   });
 
-  test('isComplete false when outcomeEmotions empty', () => {
-    expect(isComplete({ ...completeEntry(), outcomeEmotions: [] })).toBe(false);
-  });
-
-  test('isComplete false when a thought beliefAfter is null', () => {
+  test('requires a situation and the intensity of every initial emotion', () => {
+    expect(missingFields({ ...createEntry(NOW), situation: '  ' })).toEqual(['situation', 'emotions']);
     const entry = completeEntry();
-    const thoughts = [{ ...entry.thoughts[0], beliefAfter: null }];
-    expect(isComplete({ ...entry, thoughts })).toBe(false);
+    entry.emotions.push({ name: 'Вина', intensity: null });
+    expect(missingFields(entry)).toEqual(['intensity:Вина']);
   });
 
-  test('empty thought text makes entry incomplete', () => {
+  test('only a written thought needs a belief, including zero', () => {
     const entry = completeEntry();
-    const thoughts = [{ ...entry.thoughts[0], text: '   ' }];
-    expect(isComplete({ ...entry, thoughts })).toBe(false);
-  });
-
-  test('empty thought response makes entry incomplete', () => {
-    const entry = completeEntry();
-    const thoughts = [{ ...entry.thoughts[0], response: ' ' }];
-    expect(isComplete({ ...entry, thoughts })).toBe(false);
-  });
-
-  test('isComplete false when situation is blank', () => {
-    expect(isComplete({ ...completeEntry(), situation: '  ' })).toBe(false);
-  });
-
-  test('isComplete false when no thoughts', () => {
-    expect(isComplete({ ...completeEntry(), thoughts: [] })).toBe(false);
-  });
-
-  test('isComplete false when an emotion intensity is null', () => {
-    const emotions = [{ name: 'Тревога', intensity: null }];
-    expect(isComplete({ ...completeEntry(), emotions })).toBe(false);
-  });
-
-  test('isComplete false when an outcome emotion intensity is null', () => {
-    const outcomeEmotions = [{ name: 'Тревога', intensity: null }];
-    expect(isComplete({ ...completeEntry(), outcomeEmotions })).toBe(false);
+    const t = { ...createThought(), text: 'Не успею' };
+    entry.thoughts.push(t);
+    expect(missingFields(entry)).toEqual([`belief:${t.id}`]);
+    t.belief = 0;
+    expect(missingFields(entry)).toEqual([]);
+    t.response = 'Сверюсь с календарём';
+    expect(missingFields(entry)).toEqual([]);
+    t.text = '  ';
+    expect(missingFields(entry)).toEqual([`thought:${t.id}`]);
   });
 });
 

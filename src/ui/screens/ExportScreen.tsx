@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { isComplete } from '../../model/entry';
 import { entriesInPeriod, formatDayMonth, localDayKey, presetPeriod } from '../../model/period';
 import type { Period, PeriodPreset, PresetContext } from '../../model/period';
 import type { Diary } from '../../model/types';
@@ -18,7 +17,6 @@ const PRESETS: readonly { preset: PeriodPreset; label: string }[] = [
 ];
 
 const ENTRY_FORMS = ['запись', 'записи', 'записей'] as const;
-const UNFINISHED_FORMS = ['незавершённая', 'незавершённые', 'незавершённых'] as const;
 
 /** Keeps a blob URL alive long enough for the new tab to load it. */
 const BLOB_URL_LIFETIME_MS = 60_000;
@@ -83,7 +81,6 @@ function ReportPanel() {
   const [period, setPeriod] = useState<Period>(() => presetPeriod('month', ctx) as Period);
 
   const inPeriod = entriesInPeriod(diary.entries, period);
-  const unfinished = inPeriod.filter((e) => !isComplete(e)).length;
   const inverted = period.from > period.to;
   const lastExport = diary.lastReportExportAt;
 
@@ -158,8 +155,7 @@ function ReportPanel() {
       </div>
       {inverted && <p className="panel-info">Дата начала позже даты конца</p>}
       <p className="panel-info">
-        {`В период попадает ${inPeriod.length} ${plural(inPeriod.length, ENTRY_FORMS)}, ` +
-          `из них ${unfinished} ${plural(unfinished, UNFINISHED_FORMS)}`}
+        {`В период попадает ${inPeriod.length} ${plural(inPeriod.length, ENTRY_FORMS)}`}
       </p>
       <p className="panel-info">
         {`Последняя выгрузка отчёта: ${

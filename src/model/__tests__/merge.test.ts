@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import { isAheadOf, mergeDiaries, mergeSummary } from '../merge';
+import { migrate } from '../migrate';
 import type { Diary, Entry } from '../types';
 
 function entry(id: string, updatedAt: string, patch: Partial<Entry> = {}): Entry {
@@ -36,6 +37,26 @@ describe('mergeDiaries', () => {
     const merged = mergeDiaries(local, incoming);
     expect(merged.entries.map((e) => e.id)).toEqual(['a', 'b']);
     expect(merged.entries[1]).toEqual(incoming.entries[0]);
+  });
+
+  test('a v1 backup transfers resets and zero ratings without reviving older values', () => {
+    const thought = {
+      id: 't1', text: 'Опоздаю', belief: 80,
+      response: 'Посмотрю расписание', responseBelief: 70, beliefAfter: 20,
+    };
+    const original = entry('a', T1, {
+      emotions: [{ name: 'тревога', intensity: 50 }],
+      thoughts: [thought],
+    });
+    const edited = {
+      ...original, updatedAt: T2,
+      emotions: [{ name: 'тревога', intensity: null }],
+      thoughts: [{ ...thought, belief: 0, responseBelief: null, beliefAfter: 0 }],
+    };
+    const backup = (e: Entry) => migrate(JSON.parse(JSON.stringify(diary({ entries: [e] }))));
+    const merged = mergeDiaries(backup(original), backup(edited));
+    expect(merged.entries).toEqual([edited]);
+    expect(mergeDiaries(merged, backup(original)).entries).toEqual([edited]);
   });
 
   test('takes newer updatedAt', () => {

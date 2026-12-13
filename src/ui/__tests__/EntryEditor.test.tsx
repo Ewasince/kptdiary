@@ -97,25 +97,29 @@ test('adds second thought', async () => {
   await waitFor(() => expect(stored().entries[0].thoughts).toHaveLength(2));
 });
 
-test('shows hint for unfinished thought', async () => {
+test('requires a response to set scores and clears both when the response is erased', async () => {
   seed({
     ...createEntry(CREATED),
     thoughts: [{ ...createThought(), text: 'Я всё испортил', belief: 80 }],
   });
   render(<App />);
   const hint = 'Ответ и переоценка ещё не заполнены';
-  expect(screen.getByText(hint)).toBeInTheDocument();
+  const answer = screen.getByRole('textbox', { name: 'Рациональный ответ' });
+  const slider = screen.getByRole('slider', { name: 'Убедительность ответа' });
+  const after = screen.getByRole('spinbutton', { name: 'Значение: Мысль убедительна сейчас' });
+  expect(slider).toBeDisabled();
+  expect(after).toBeDisabled();
+  const buttons = within(screen.getByRole('group', { name: 'Убедительность ответа' }));
+  for (const button of buttons.getAllByRole('button')) expect(button).toBeDisabled();
   await userEvent.type(
     screen.getByRole('textbox', { name: 'Рациональный ответ' }),
     'Один промах не значит всё',
   );
-  expect(screen.getByText(hint)).toBeInTheDocument();
   await userEvent.click(
     within(screen.getByRole('group', { name: 'Убедительность ответа' })).getByRole('button', {
       name: '+10',
     }),
   );
-  expect(screen.getByText(hint)).toBeInTheDocument();
   await userEvent.click(
     within(screen.getByRole('group', { name: 'Мысль убедительна сейчас' })).getByRole('button', {
       name: '−10',
@@ -127,6 +131,17 @@ test('shows hint for unfinished thought', async () => {
       response: 'Один промах не значит всё',
       responseBelief: 60,
       beliefAfter: 40,
+    }),
+  );
+  await userEvent.clear(answer);
+  await userEvent.type(answer, '   ');
+  expect(slider).toBeDisabled();
+  expect(after).toBeDisabled();
+  expect(after).toHaveValue(null);
+  await waitFor(() =>
+    expect(stored().entries[0].thoughts[0]).toMatchObject({
+      responseBelief: null,
+      beliefAfter: null,
     }),
   );
 });
@@ -153,12 +168,56 @@ test('deleting an empty entry removes it physically', async () => {
   await waitFor(() => expect(stored().entries).toHaveLength(0));
 });
 
-test('empty entry removed on done', async () => {
+test('only marks missing fields on Done and removes marks as they are filled', async () => {
+  const entry = createEntry(NOW);
+  seed(entry);
+  render(<App />);
+  const done = screen.getByRole('button', { name: 'Готово' });
+  expect(screen.queryByText('*')).not.toBeInTheDocument();
+  await userEvent.click(done);
+  expect(window.location.hash).toBe(`#/entry/${entry.id}`);
+  expect(screen.getAllByText('*')).toHaveLength(2);
+  await userEvent.type(screen.getByRole('textbox', { name: 'Ситуация' }), 'Опоздал');
+  expect(screen.getAllByText('*')).toHaveLength(1);
+  await userEvent.click(within(section('Эмоции')).getByRole('button', { name: '+ Добавить эмоцию' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.click(dialog.getByRole('button', { name: 'страх' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'тревога' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'Готово' }));
+  expect(screen.queryByText('*')).not.toBeInTheDocument();
+  await userEvent.click(done);
+  expect(screen.getByText('Укажите силу эмоции от 1 до 100.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '+1' }));
+  expect(screen.queryByText('*')).not.toBeInTheDocument();
+  await userEvent.click(done);
+  expect(window.location.hash).toBe('#/');
+});
+
+test('a comment needs no scores, and the initial belief may be zero', async () => {
+  seed({
+    ...createEntry(NOW),
+    situation: 'Дождь',
+    emotions: [{ name: 'грусть', intensity: 30 }],
+    thoughts: [{ ...createThought(), text: 'Промокну', response: 'Возьму зонт' }],
+  });
+  render(<App />);
+  const done = screen.getByRole('button', { name: 'Готово' });
+  await userEvent.click(done);
+  expect(screen.getAllByText('*')).toHaveLength(1);
+  await userEvent.type(screen.getByRole('spinbutton', { name: 'Значение: Убедительность мысли' }), '0');
+  expect(screen.queryByText('*')).not.toBeInTheDocument();
+  await userEvent.click(done);
+  expect(window.location.hash).toBe('#/');
+  await waitFor(() => expect(stored().entries[0].thoughts[0].belief).toBe(0));
+});
+
+test('brand returns to list and keeps autosaved partial input', async () => {
   seed(createEntry(NOW));
   render(<App />);
-  await userEvent.click(screen.getByRole('button', { name: 'Готово' }));
-  expect(window.location.hash).toBe('#/');
-  await waitFor(() => expect(stored().entries).toHaveLength(0));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Ситуация' }), 'Встреча');
+  await userEvent.click(screen.getByRole('link', { name: 'КПТ-дневник' }));
+  expect(await screen.findByText('Встреча')).toBeInTheDocument();
+  await waitFor(() => expect(stored().entries[0].situation).toBe('Встреча'));
 });
 
 test('custom emotion added to diary', async () => {
