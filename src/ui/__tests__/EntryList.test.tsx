@@ -151,13 +151,13 @@ test('shows only the first line of the situation', () => {
   expect(screen.queryByText(/вторая строка/)).not.toBeInTheDocument();
 });
 
-test('shows unfinished badge only for incomplete entries', () => {
+test('shows entries without completion badges', () => {
   seed([
     completeEntry(local(2026, 10, 20, 9), { situation: 'Готовая' }),
     entry(local(2026, 10, 20, 10), { situation: 'Черновик' }),
   ]);
   render(<App />);
-  expect(screen.getAllByText('Не завершена')).toHaveLength(1);
+  expect(screen.queryByText(/завершена/i)).not.toBeInTheDocument();
 });
 
 test('renders before-after pair in one row', () => {
@@ -211,9 +211,9 @@ describe('desktop', () => {
       entry(local(2026, 10, 18, 9)),
     ]);
     render(<App />);
-    expect(screen.getByText('КПТ-дневник')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'КПТ-дневник' })).toHaveAttribute('href', '#/');
     expect(screen.getByRole('heading', { level: 1, name: 'Записи' })).toBeInTheDocument();
-    expect(screen.getByText('3 записи, 2 не завершены')).toBeInTheDocument();
+    expect(screen.getByText('3 записи')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Записи' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Новая запись' })).toBeInTheDocument();
   });

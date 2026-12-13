@@ -98,6 +98,8 @@ h1 {
 }
 
 .app-name {
+  color: var(--text);
+  text-decoration: none;
   font-weight: 700;
   font-size: 18px;
 }
@@ -206,17 +208,6 @@ h1 {
   color: var(--muted);
 }
 
-.badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: var(--warn-text);
-  background: var(--warn-bg);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
 /* Entry list */
 
 .page-heading {
@@ -282,13 +273,6 @@ h1 {
   background: var(--panel);
 }
 
-.entry-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .entry-time {
   color: var(--muted);
   font-size: 14px;
@@ -328,10 +312,6 @@ body:has(.layout-desktop) {
   gap: 16px;
 }
 
-.layout-desktop .entry-emotions .badge {
-  margin-left: auto;
-}
-
 /* Intensity control: the layout comes from its own prop, not from .layout-desktop. */
 
 .intensity {
@@ -352,8 +332,21 @@ body:has(.layout-desktop) {
   grid-template-areas: 'label controls value';
 }
 
+.intensity[aria-disabled='true'] {
+  opacity: 0.55;
+}
+
 .intensity-label {
   grid-area: label;
+  justify-self: start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  min-height: 36px;
+  text-align: left;
+  overflow-wrap: anywhere;
   font-weight: 500;
 }
 
@@ -395,6 +388,34 @@ body:has(.layout-desktop) {
   accent-color: var(--accent);
 }
 
+/* The default range position is a starting point, not a recorded rating. */
+.intensity-unset {
+  appearance: none;
+  background: linear-gradient(var(--border), var(--border)) center / 100% 4px no-repeat;
+}
+
+.intensity-unset::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--neutral);
+  border-radius: 50%;
+  background: white;
+}
+
+.intensity-unset::-moz-range-thumb {
+  border: 2px solid var(--neutral);
+  background: white;
+}
+
+.intensity-unset:disabled::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+.intensity-unset:disabled::-moz-range-thumb {
+  opacity: 0;
+}
+
 .intensity-steps {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -432,7 +453,15 @@ body:has(.layout-desktop) {
   color: var(--ok-text);
 }
 
-.intensity-steps button:hover {
+.intensity-label:not(:disabled) {
+  cursor: pointer;
+}
+
+.intensity-steps button:disabled {
+  cursor: default;
+}
+
+.intensity-steps button:not(:disabled):hover {
   background: var(--panel);
 }
 
@@ -871,10 +900,23 @@ body:has(.layout-desktop) {
   font-weight: 500;
 }
 
-.thought-hint {
-  margin: 6px 0 0;
-  color: var(--warn-text);
+.required-mark,
+.field-error {
+  color: #A12F2F;
+}
+
+.field-error {
+  margin: 4px 0 0;
   font-size: 14px;
+}
+
+.intensity .field-error {
+  grid-column: 1 / -1;
+}
+
+.editor-textarea[aria-invalid='true'],
+.intensity-value input[aria-invalid='true'] {
+  border-color: #A12F2F;
 }
 
 .editor-footer {

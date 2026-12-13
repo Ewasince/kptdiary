@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { normalizeEmotionName } from '../../model/emotions';
-import { createThought, isEmptyEntry, removeEntry, replaceEntry, touch } from '../../model/entry';
+import {
+  createThought, isEmptyEntry, missingFields, removeEntry, replaceEntry, touch, type MissingField,
+} from '../../model/entry';
 import { recentEmotions } from '../../model/recent';
 import type { Diary, EmotionFamily, Entry, Thought } from '../../model/types';
 import { EmotionSection } from '../components/EmotionSection';
@@ -66,6 +68,10 @@ export function EntryEditor({ id }: { id: string }) {
   const found = diary.entries.find((e) => e.id === id);
   const entry = found?.deletedAt === null ? found : undefined;
   useRemoveIfEmptyOnLeave(id, entry);
+  const editor = useRef<HTMLDivElement>(null);
+  const [errors, setErrors] = useState<MissingField[]>([]);
+  const situationErrorId = useId();
+  const missingSituation = errors.includes('situation');
   const situationId = useId();
   const situationHintId = useId();
   const thoughtsId = useId();
@@ -81,6 +87,11 @@ export function EntryEditor({ id }: { id: string }) {
   const current = entry;
 
   function change(next: Entry) {
+    // Only clear existing marks while editing. New ones wait for the next «Готово».
+    if (errors.length) {
+      const missing = missingFields(next);
+      setErrors(errors.filter((field) => missing.includes(field)));
+    }
     update((d) => replaceEntry(d, touch(next, now())));
   }
 
@@ -116,7 +127,16 @@ export function EntryEditor({ id }: { id: string }) {
   }
 
   function onDone() {
-    if (isEmptyEntry(current)) update((d) => removeIfEmpty(d, id));
+    const missing = missingFields(current);
+    if (missing.length) {
+      setErrors(missing);
+      requestAnimationFrame(() => {
+        const first = editor.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        first?.focus({ preventScroll: true });
+        first?.scrollIntoView?.({ block: 'center' });
+      });
+      return;
+    }
     navigate({ name: 'list' });
   }
 
@@ -124,7 +144,7 @@ export function EntryEditor({ id }: { id: string }) {
   const outcomeRecent = [...new Set([...current.emotions.map((r) => r.name), ...recent])];
 
   return (
-    <div className="editor">
+    <div className="editor" ref={editor}>
       <div className="editor-top">
         <a href="#/" className="icon-button" aria-label="Назад к списку">
           ←
@@ -151,6 +171,7 @@ export function EntryEditor({ id }: { id: string }) {
       <section className="editor-section" aria-labelledby={situationId}>
         <h2 id={situationId} className="editor-heading">
           Ситуация
+          {missingSituation && <span className="required-mark" aria-hidden="true"> *</span>}
         </h2>
         <p id={situationHintId} className="editor-hint">
           {SITUATION_HINT}
@@ -158,15 +179,18 @@ export function EntryEditor({ id }: { id: string }) {
         <textarea
           className="editor-textarea"
           aria-labelledby={situationId}
-          aria-describedby={situationHintId}
+          aria-invalid={missingSituation}
+          aria-describedby={missingSituation ? situationErrorId : situationHintId}
           rows={3}
           value={current.situation}
           onChange={(e) => change({ ...current, situation: e.target.value })}
         />
+        {missingSituation && <p className="field-error" id={situationErrorId}>Опишите ситуацию.</p>}
       </section>
 
       <EmotionSection
         title="Эмоции"
+        errors={errors}
         ratings={current.emotions}
         custom={diary.customEmotions}
         recent={recent}
@@ -184,6 +208,8 @@ export function EntryEditor({ id }: { id: string }) {
               key={thought.id}
               index={index}
               thought={thought}
+              missingText={errors.includes(`thought:${thought.id}`)}
+              missingBelief={errors.includes(`belief:${thought.id}`)}
               onChange={(t) => setThought(index, t)}
               onRemove={() =>
                 change({
@@ -199,7 +225,7 @@ export function EntryEditor({ id }: { id: string }) {
           className="button-dashed button-wide"
           onClick={() => change({ ...current, thoughts: [...current.thoughts, createThought()] })}
         >
-          + Ещё мысль
+          {current.thoughts.length ? '+ Ещё мысль' : '+ Добавить мысль'}
         </button>
       </section>
 

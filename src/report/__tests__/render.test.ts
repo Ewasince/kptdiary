@@ -118,17 +118,16 @@ describe('renderReport', () => {
     }));
     expect(counts).toEqual([
       { n: '2', label: 'записи' },
-      { n: '1', label: 'завершена' },
     ]);
   });
 
   test('pluralizes the counts', () => {
     const counts = (entries: Entry[]) =>
       parse(render(entries)).querySelector('.counts')!.textContent;
-    expect(counts([completeEntry()])).toBe('1 запись · 1 завершена');
-    expect(counts([incompleteEntry()])).toBe('1 запись · 0 завершены');
+    expect(counts([completeEntry()])).toBe('1 запись');
+    expect(counts([incompleteEntry()])).toBe('1 запись');
     const five = ['a', 'b', 'c', 'd', 'e'].map((id) => completeEntry({ id }));
-    expect(counts(five)).toBe('5 записей · 5 завершены');
+    expect(counts(five)).toBe('5 записей');
   });
 
   test('renders situation emotions and thought rows', () => {
@@ -138,47 +137,56 @@ describe('renderReport', () => {
     expect(card.textContent).toContain('Ситуация');
     expect(card.textContent).toContain('Забыл позвонить маме');
     expect(card.textContent).toContain('Эмоции');
-    const chips = [...card.querySelectorAll('.emotions .chip')].map((c) => c.textContent);
-    expect(chips).toEqual(['вина · 80', 'грусть · 50']);
-
+    expect(card.querySelectorAll('.chip:not(.after)')).toHaveLength(2);
     const heads = [...card.querySelectorAll('table.thoughts th')].map((th) => th.textContent);
     expect(heads).toEqual([
       'Автоматическая мысль',
       'Рациональный ответ',
+      'Убедительность ответа',
       'Убедительность мысли: до → после',
     ]);
     const cells = card.querySelectorAll('table.thoughts tbody td');
     expect(cells[0].textContent).toBe('Я всё испортил');
-    expect(cells[1].textContent).toBe('Одна ошибка не делает меня плохим (ответ: 70%)');
-    expect(cells[2].innerHTML).toBe(
+    expect(cells[1].textContent).toBe('Одна ошибка не делает меня плохим');
+    expect(cells[2].textContent).toBe('70%');
+    expect(cells[3].innerHTML).toBe(
       '<span class="pair"><b>85%</b> → <b class="after-value">40%</b></span>',
     );
   });
 
-  test('marks unfinished entries', () => {
-    const html = render([completeEntry(), incompleteEntry()]);
-    expect(html.split('Не завершена')).toHaveLength(2);
-    const cards = parse(html).querySelectorAll('article.entry');
-    expect(cards[0].querySelector('.badge')).toBeNull();
-    expect(cards[1].querySelector('.badge')?.textContent).toBe('Не завершена');
+  test('omits empty cards, comparisons and completion labels from older entries', () => {
+    const doc = parse(render([incompleteEntry(), completeEntry({ thoughts: [] })]));
+    expect(doc.body.textContent).not.toMatch(/завершен/i);
+    expect(doc.querySelector('table')).toBeNull();
+    const first = doc.querySelector('article')!;
+    expect(first.querySelector('.situation .muted')?.textContent).toBe('не записано');
+    expect(first.querySelector('.emotions .chip')?.textContent).toBe('тревога');
+    expect(first.querySelector('.outcome')).toBeNull();
   });
 
-  test('labels empty fields and missing numbers', () => {
-    const card = parse(render([incompleteEntry()])).querySelector('article.entry')!;
-    expect(card.querySelector('.situation .muted')?.textContent).toBe('не записано');
-    const cells = card.querySelectorAll('table.thoughts tbody td');
-    expect(cells[0].textContent).toBe('не записано');
-    expect(cells[1].textContent).toBe('не записано');
-    expect(cells[2].textContent).toBe('— → —');
-    expect(card.querySelector('.emotions .chip')?.textContent).toBe('тревога');
-    expect(card.querySelector('.outcome')?.textContent).toContain('не записано');
+  test('keeps four columns even when there is no answer, ignoring stale scores', () => {
+    const thoughts = [thought({ response: '  ', belief: 0 })];
+    const doc = parse(render([completeEntry({ thoughts })]));
+    expect(doc.querySelector('th:last-child')?.textContent).toBe('Убедительность мысли');
+    expect([...doc.querySelectorAll('td')].map((td) => td.textContent)).toEqual([
+      'Я всё испортил', '—', '—', '0%',
+    ]);
   });
 
-  test('keeps the thoughts table when no thoughts were recorded', () => {
-    const card = parse(render([completeEntry({ thoughts: [] })])).querySelector('article.entry')!;
-    expect(card.querySelectorAll('table.thoughts th')).toHaveLength(3);
-    expect(card.querySelector('table.thoughts tbody td')?.getAttribute('colspan')).toBe('3');
-    expect(card.querySelector('table.thoughts tbody')?.textContent).toBe('не записано');
+  test('a mixed table compares only rows with an actual reassessment and preserves 0%', () => {
+    const thoughts = [
+      thought({ response: 'Комментарий', responseBelief: null, beliefAfter: null }),
+      thought({ responseBelief: 0, beliefAfter: null }),
+      thought({ responseBelief: null, beliefAfter: 0 }),
+    ];
+    const doc = parse(render([completeEntry({ thoughts })]));
+    expect(doc.querySelector('th:last-child')?.textContent).toBe('Убедительность мысли');
+    const rows = [...doc.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent),
+    );
+    expect(rows[0].slice(1)).toEqual(['Комментарий', '—', '85%']);
+    expect(rows[1].slice(2)).toEqual(['0%', '85%']);
+    expect(rows[2].slice(2)).toEqual(['—', '85% → 0%']);
   });
 
   test('renders before-after pairs', () => {

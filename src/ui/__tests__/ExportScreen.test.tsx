@@ -108,18 +108,12 @@ test('counts entries in period', async () => {
   });
   renderExport();
   expect(screen.getByText('3 записи')).toBeInTheDocument();
-  expect(
-    screen.getByText('В период попадает 2 записи, из них 1 незавершённая'),
-  ).toBeInTheDocument();
+  expect(screen.getByText('В период попадает 2 записи')).toBeInTheDocument();
   await userEvent.click(button('День'));
-  expect(
-    screen.getByText('В период попадает 1 запись, из них 0 незавершённых'),
-  ).toBeInTheDocument();
+  expect(screen.getByText('В период попадает 1 запись')).toBeInTheDocument();
   await userEvent.click(button('Всё время'));
   expect(screen.getByLabelText('С')).toHaveValue('2026-09-01');
-  expect(
-    screen.getByText('В период попадает 3 записи, из них 2 незавершённые'),
-  ).toBeInTheDocument();
+  expect(screen.getByText('В период попадает 3 записи')).toBeInTheDocument();
 });
 
 test('manual date edit clears preset and inverted period disables report buttons', () => {

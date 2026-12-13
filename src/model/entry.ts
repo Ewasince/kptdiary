@@ -1,4 +1,4 @@
-import type { Diary, EmotionRating, Entry, Thought } from './types';
+import type { Diary, Entry, Thought } from './types';
 
 export function createEntry(now: string): Entry {
   return {
@@ -24,29 +24,29 @@ export function createThought(): Thought {
   };
 }
 
-function areRated(ratings: EmotionRating[]): boolean {
-  return ratings.length > 0 && ratings.every((rating) => rating.intensity !== null);
-}
+export type MissingField =
+  | 'situation'
+  | 'emotions'
+  | `intensity:${string}`
+  | `thought:${string}`
+  | `belief:${string}`;
 
-function isThoughtComplete(thought: Thought): boolean {
-  return (
-    thought.text.trim() !== '' &&
-    thought.belief !== null &&
-    thought.response.trim() !== '' &&
-    thought.responseBelief !== null &&
-    thought.beliefAfter !== null
-  );
-}
-
-/** Completeness is derived, never stored (spec §3). */
-export function isComplete(entry: Entry): boolean {
-  return (
-    entry.situation.trim() !== '' &&
-    areRated(entry.emotions) &&
-    entry.thoughts.length > 0 &&
-    entry.thoughts.every(isThoughtComplete) &&
-    areRated(entry.outcomeEmotions)
-  );
+/** Validate on «Готово» only. Partial entries can still be autosaved and transferred. */
+export function missingFields(entry: Entry): MissingField[] {
+  const missing: MissingField[] = [];
+  if (!entry.situation.trim()) missing.push('situation');
+  if (!entry.emotions.length) missing.push('emotions');
+  for (const rating of entry.emotions) {
+    if (rating.intensity === null) missing.push(`intensity:${rating.name}`);
+  }
+  for (const thought of entry.thoughts) {
+    if (thought.text.trim()) {
+      if (thought.belief === null) missing.push(`belief:${thought.id}`);
+    } else if (thought.belief !== null || thought.response.trim()) {
+      missing.push(`thought:${thought.id}`);
+    }
+  }
+  return missing;
 }
 
 /** An empty entry has never been anywhere else and may be removed physically. */

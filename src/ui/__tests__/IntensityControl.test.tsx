@@ -38,8 +38,19 @@ describe('IntensityControl', () => {
     expect(number).toHaveValue(67);
     expect(range).toHaveValue('67');
     expect(screen.getByText('%')).toBeInTheDocument();
-    const labels = screen.getAllByRole('button').map((b) => b.textContent);
+    const labels = within(screen.getByRole('group')).getAllByRole('button').map((b) => b.textContent);
     expect(labels).toEqual(['−10', '−5', '−1', '+1', '+5', '+10']);
+  });
+
+  test('a label click resets even 0% to null and hides the unit', async () => {
+    const { onChange, number, range } = setup(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Сбросить значение: Уверенность' }));
+    expect(onChange).toHaveBeenCalledWith(null);
+    expect(number).toHaveValue(null);
+    expect(screen.queryByText('%')).not.toBeInTheDocument();
+    expect(range).toHaveAttribute('aria-valuetext', 'Не указано');
+    await userEvent.click(range);
+    expect(number).toHaveValue(50);
   });
 
   test('plus five snaps to next multiple', async () => {

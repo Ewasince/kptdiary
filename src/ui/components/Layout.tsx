@@ -59,13 +59,14 @@ function Banners() {
 export function Layout({ route, children }: { route: Route; children: ReactNode }) {
   const isDesktop = useIsDesktop();
   const onNew = useNewEntry();
+  const home = <a className="app-name" href="#/">КПТ-дневник</a>;
 
   if (isDesktop) {
     return (
       <div className="layout layout-desktop">
         <header className="topbar">
           <div className="topbar-inner">
-            <span className="app-name">КПТ-дневник</span>
+            {home}
             <Nav route={route} className="topbar-nav" />
             <button type="button" className="button-primary button-icon" onClick={onNew}>
               <PlusIcon />
@@ -83,6 +84,9 @@ export function Layout({ route, children }: { route: Route; children: ReactNode 
 
   return (
     <div className="layout layout-phone">
+      <header className="topbar">
+        <div className="topbar-inner">{home}</div>
+      </header>
       <main className="container">
         <Banners />
         {children}

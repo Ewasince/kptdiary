@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { isComplete, isEmptyEntry } from '../../model/entry';
+import { isEmptyEntry } from '../../model/entry';
 import { pairEmotions } from '../../model/pairs';
 import { localDayKey } from '../../model/period';
 import type { CustomEmotion, Entry } from '../../model/types';
@@ -34,7 +34,6 @@ export function groupEntriesByDay(entries: Entry[], now: string): DayGroup[] {
 }
 
 const ENTRY_FORMS = ['запись', 'записи', 'записей'] as const;
-const UNFINISHED_FORMS = ['не завершена', 'не завершены', 'не завершены'] as const;
 
 function Emotions({ entry, custom }: { entry: Entry; custom: CustomEmotion[] }) {
   return (
@@ -67,44 +66,20 @@ function Emotions({ entry, custom }: { entry: Entry; custom: CustomEmotion[] }) 
   );
 }
 
-function UnfinishedBadge() {
-  return <span className="badge">Не завершена</span>;
-}
-
 interface EntryRowProps {
   entry: Entry;
   custom: CustomEmotion[];
-  isDesktop: boolean;
 }
 
-function EntryRow({ entry, custom, isDesktop }: EntryRowProps) {
-  const time = <span className="entry-time">{formatTime(entry.createdAt)}</span>;
-  const situation = <span className="entry-situation">{entry.situation.split('\n')[0]}</span>;
-  const badge = isComplete(entry) ? null : <UnfinishedBadge />;
+function EntryRow({ entry, custom }: EntryRowProps) {
   return (
     <li>
       <a className="entry-card" href={routeHash({ name: 'entry', id: entry.id })}>
-        {isDesktop ? (
-          <>
-            {time}
-            {situation}
-            <span className="entry-emotions">
-              <Emotions entry={entry} custom={custom} />
-              {badge}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="entry-top">
-              {time}
-              {badge}
-            </span>
-            {situation}
-            <span className="entry-emotions">
-              <Emotions entry={entry} custom={custom} />
-            </span>
-          </>
-        )}
+        <span className="entry-time">{formatTime(entry.createdAt)}</span>
+        <span className="entry-situation">{entry.situation.split('\n')[0]}</span>
+        <span className="entry-emotions">
+          <Emotions entry={entry} custom={custom} />
+        </span>
       </a>
     </li>
   );
@@ -119,7 +94,6 @@ export function EntryList() {
   const entries = diary.entries.filter(
     (entry) => entry.deletedAt === null && !isEmptyEntry(entry),
   );
-  const unfinished = entries.filter((entry) => !isComplete(entry)).length;
 
   const newButton = (
     <button type="button" className="button-primary button-icon new-entry" onClick={onNew}>
@@ -128,11 +102,7 @@ export function EntryList() {
     </button>
   );
 
-  const summary =
-    entries.length === 0
-      ? null
-      : `${entries.length} ${plural(entries.length, ENTRY_FORMS)}` +
-        (unfinished > 0 ? `, ${unfinished} ${plural(unfinished, UNFINISHED_FORMS)}` : '');
+  const summary = entries.length ? `${entries.length} ${plural(entries.length, ENTRY_FORMS)}` : null;
 
   return (
     <section className="entry-list">
@@ -157,7 +127,6 @@ export function EntryList() {
                     key={entry.id}
                     entry={entry}
                     custom={diary.customEmotions}
-                    isDesktop={isDesktop}
                   />
                 ))}
               </ul>
